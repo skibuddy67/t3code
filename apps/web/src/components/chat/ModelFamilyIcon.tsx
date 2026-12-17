@@ -16,7 +16,8 @@ export type ModelFamilyKey =
   | "minimax"
   | "nvidia"
   | "xiaomi"
-  | "hunyuan";
+  | "hunyuan"
+  | "glm";
 
 const MODEL_FAMILY_RULES: ReadonlyArray<readonly [RegExp, ModelFamilyKey]> = [
   [/deepseek/i, "deepseek"],
@@ -26,6 +27,7 @@ const MODEL_FAMILY_RULES: ReadonlyArray<readonly [RegExp, ModelFamilyKey]> = [
   [/nvidia|nemotron/i, "nvidia"],
   [/mimo/i, "xiaomi"],
   [/\bhunyuan\b|\bhy\d/i, "hunyuan"],
+  [/glm|chatglm|zhipu/i, "glm"],
   [/mistral|mixtral|codestral/i, "mistral"],
   [/grok|xai/i, "xai"],
   [/claude|anthropic/i, "claude"],
@@ -54,6 +56,12 @@ const MODEL_SOURCE_FAMILIES: Readonly<Record<string, ModelFamilyKey>> = {
   xiaomi: "xiaomi",
   hunyuan: "hunyuan",
   tencent: "hunyuan",
+  glm: "glm",
+  zai: "glm",
+  "z-ai": "glm",
+  zhipu: "glm",
+  zhipuai: "glm",
+  bigmodel: "glm",
 };
 
 export function resolveModelFamily(input: { readonly slug: string; readonly name: string }) {
@@ -81,6 +89,7 @@ const MODEL_FAMILY_COLOR_CLASS: Readonly<Record<ModelFamilyKey, string>> = {
   nvidia: "text-[#76B900]",
   xiaomi: "text-[#FF6900]",
   hunyuan: "",
+  glm: "text-black dark:text-white",
 };
 
 function FamilySvg(props: { className?: string | undefined; children: ReactNode }) {
@@ -151,6 +160,10 @@ function iconPaths(family: ModelFamilyKey): ReadonlyArray<string> {
       ];
     case "hunyuan":
       return [];
+    case "glm":
+      return [
+        "M12.606 1.806l-1.677 2.388c-0.258 0.374-0.697 0.606-1.161 0.606h-9.162V1.794C0.594 1.806 12.606 1.806 12.606 1.806zM24 1.806L9.6 22.206 0 22.206 14.4 1.806zM11.394 22.206l1.69-2.4c0.258-0.374 0.697-0.606 1.161-0.606h9.149v3.006H11.394z",
+      ];
   }
 }
 
