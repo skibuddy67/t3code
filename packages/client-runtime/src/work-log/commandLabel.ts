@@ -310,7 +310,7 @@ function quotedParamFrame(text: string, braceIndex: number) {
   return QUOTED_DEFAULT_PARAM.test(text) ? '"}' : "}";
 }
 
-type ShellSyntax = {
+export type ShellSyntax = {
   redirections: Map<number, boolean>;
   tokenEnds?: number[];
   hasCommandSubstitution: boolean;
@@ -440,7 +440,7 @@ function quotedExpansionEnd(
   return text.length;
 }
 
-function tokenizeShellCommand(command: string, syntax?: ShellSyntax): string[] | null {
+export function tokenizeShellCommand(command: string, syntax?: ShellSyntax): string[] | null {
   const { redirections, tokenEnds } = syntax ?? {};
   const input = command.trim();
   const tokens: string[] = [];
@@ -663,7 +663,7 @@ function tokenizeShellCommand(command: string, syntax?: ShellSyntax): string[] |
   return tokens;
 }
 
-type ShellCommandSplit = {
+export type ShellCommandSplit = {
   readonly firstCommand: string;
   readonly remainingCommand: string | null;
   readonly separator: string | null;
@@ -802,7 +802,7 @@ function commandAfterHeredocs(
   return cursor === null ? null : command.slice(cursor).trim() || null;
 }
 
-function splitFirstShellCommand(command: string): ShellCommandSplit {
+export function splitFirstShellCommand(command: string): ShellCommandSplit {
   let quote: ShellQuote | null = null;
   let powerShellHereStringQuote: '"' | "'" | null = null;
   let escaping = false;
@@ -991,7 +991,7 @@ function splitFirstShellCommand(command: string): ShellCommandSplit {
   };
 }
 
-function commandWithoutLeadingShellComments(command: string): string | null {
+export function commandWithoutLeadingShellComments(command: string): string | null {
   let remainingCommand = command.trimStart();
   while (remainingCommand.startsWith("#")) {
     const newlineIndex = remainingCommand.indexOf("\n");
@@ -1003,7 +1003,7 @@ function commandWithoutLeadingShellComments(command: string): string | null {
 
 // Bash keeps a backslash before CR, so only labels, not the displayed script,
 // treat backslash-CRLF as a continuation.
-function withoutShellLineContinuations(command: string, joinCrlf = true): string {
+export function withoutShellLineContinuations(command: string, joinCrlf = true): string {
   let normalizedCommand = "";
   let quote: ShellQuote | null = null;
   let escaping = false;
@@ -1049,7 +1049,7 @@ function withoutShellLineContinuations(command: string, joinCrlf = true): string
   return normalizedCommand;
 }
 
-function indexAfterShellRedirection(
+export function indexAfterShellRedirection(
   tokens: ReadonlyArray<string>,
   index: number,
   redirections: ReadonlyMap<number, boolean>,
@@ -1090,7 +1090,7 @@ function serializeShellTokens(
     .join(" ");
 }
 
-function staticProgramName(value: string): string | null {
+export function staticProgramName(value: string): string | null {
   const trimmedValue = value.trim();
   if (!trimmedValue || /^[A-Za-z][A-Za-z0-9+.-]*:(?![\\/])/u.test(trimmedValue)) return null;
   const program = trimmedValue.split(/[\\/]/u).at(-1);
@@ -1815,6 +1815,20 @@ export function commandProgramName(command: string, windowsHost = false): string
   }
 }
 
+export function tokenizeCommandForHost(
+  command: string,
+  syntax?: ShellSyntax,
+  windowsHost = false,
+): string[] | null {
+  const previous = payloadShell;
+  payloadShell = windowsHost ? "windows" : null;
+  try {
+    return tokenizeShellCommand(command, syntax);
+  } finally {
+    payloadShell = previous;
+  }
+}
+
 // Escape bytes and other control characters render as invisible gaps; display
 // shows them as Unicode control pictures (ESC becomes ␛) instead. Tab, newline
 // and carriage return lay out as whitespace, so CRLF scripts stay unmarked.
@@ -1892,7 +1906,7 @@ const POWERSHELL_VERBS = new Set(
   ),
 );
 
-function isPowerShellCmdlet(word: string): boolean {
+export function isPowerShellCmdlet(word: string): boolean {
   const cmdlet = /^([A-Z][a-z]+(?:[A-Z][a-z]+)?)-[A-Z][A-Za-z]*$/u.exec(word);
   return cmdlet !== null && POWERSHELL_VERBS.has(cmdlet[1]!);
 }

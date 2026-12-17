@@ -10,6 +10,7 @@ export function MiddleTruncate({
   tail,
   showTitle = true,
   variant = "default",
+  onOverflowChange,
   className,
   ...props
 }: Omit<ComponentProps<"span">, "children"> & {
@@ -17,6 +18,7 @@ export function MiddleTruncate({
   tail?: number;
   showTitle?: boolean;
   variant?: "default" | "cap-aligned";
+  onOverflowChange?: ((overflow: boolean) => void) | undefined;
 }) {
   const direction = textDirection(value);
   // A head/tail split lays out left to right, so right-to-left text keeps one end-cut span.
@@ -27,11 +29,16 @@ export function MiddleTruncate({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fits the head span's DOM text and refits it through a ResizeObserver
   useLayoutEffect(() => {
     const element = headRef.current;
+    if (head === undefined) {
+      if (onOverflowChange) onOverflowChange(false);
+      return;
+    }
+    if (!element) return;
+    if (onOverflowChange) headOverflowCallbacks.set(element, onOverflowChange);
     // A new head can keep the same box size, so refit here, not only on resize.
-    if (!element || head === undefined) return;
     scheduleFit(element);
     return observeResize(element, () => scheduleFit(element));
-  }, [head]);
+  }, [head, onOverflowChange]);
   return (
     <span
       onCopy={copyWithoutSegmentBreak}
@@ -82,6 +89,8 @@ function copyWithoutSegmentBreak(event: ClipboardEvent<HTMLElement>) {
 // head's write. Heads queued in one commit or resize delivery fit together in a microtask,
 // still before paint: all reads, then all writes.
 const pendingFits = new Set<HTMLElement>();
+const headOverflowCallbacks = new WeakMap<HTMLElement, (overflow: boolean) => void>();
+const headOverflowState = new WeakMap<HTMLElement, boolean>();
 
 function scheduleFit(head: HTMLElement) {
   if (pendingFits.size === 0) queueMicrotask(fitPendingHeads);
@@ -99,7 +108,15 @@ function fitPendingHeads() {
   const overflowing = heads.map(
     (head) => head.scrollWidth > head.clientWidth && head.firstChild instanceof Text,
   );
-  heads.forEach((head, index) => head.toggleAttribute("data-overflow", overflowing[index]));
+  heads.forEach((head, index) => {
+    const overflow = overflowing[index]!;
+    head.toggleAttribute("data-overflow", overflow);
+    const callback = headOverflowCallbacks.get(head);
+    if (callback && headOverflowState.get(head) !== overflow) {
+      headOverflowState.set(head, overflow);
+      callback(overflow);
+    }
+  });
   const slacks = heads.map((head, index) => (overflowing[index] ? measureSlack(head) : 0));
   heads.forEach((head, index) => {
     const slack = slacks[index]!;
@@ -144,7 +161,7 @@ function collapseSegments(split: { head: string; tail: string }) {
 }
 
 const DEFAULT_TAIL = 10;
-const MAX_SEGMENT_TAIL = 16;
+const MAX_SEGMENT_TAIL = 32;
 const MIN_WORD_TAIL = 4;
 const WORD_BREAK = /[-_./]/;
 

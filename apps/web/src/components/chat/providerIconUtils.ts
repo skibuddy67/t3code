@@ -43,3 +43,47 @@ export function getTriggerDisplayModelName(
   const shortName = resolveModelShortName(model, driverKind);
   return getDisplayModelName({ ...model, shortName }, { preferShortName: true });
 }
+
+const MODEL_SOURCE_LABELS: Readonly<Record<string, string>> = {
+  commandcode: "CommandCode",
+  opencode: "OpenCode",
+  "opencode-go": "OpenCode Go",
+  openrouter: "OpenRouter",
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  google: "Google",
+  xai: "xAI",
+  github: "GitHub",
+  azure: "Azure",
+  bedrock: "Bedrock",
+  vertex: "Vertex",
+  deepseek: "DeepSeek",
+  mistral: "Mistral",
+  groq: "Groq",
+  together: "Together",
+  fireworks: "Fireworks",
+  perplexity: "Perplexity",
+  cohere: "Cohere",
+  ollama: "Ollama",
+};
+
+function titleCaseSource(value: string): string {
+  return value
+    .split(/[-_]+/)
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export function getModelSourceLabel(modelSlug: string, providerDisplayName: string): string {
+  const slash = modelSlug.indexOf("/");
+  const sourceId = (slash > 0 ? modelSlug.slice(0, slash) : modelSlug).trim().toLowerCase();
+  if (sourceId.length > 0) {
+    const mapped = MODEL_SOURCE_LABELS[sourceId];
+    if (mapped) return mapped;
+    // Fall back to the slug prefix so provider-specific IDs (opencode-go, openrouter) are recognized.
+    if (slash > 0) return titleCaseSource(sourceId);
+  }
+  const trimmedName = providerDisplayName.trim();
+  return trimmedName.length > 0 ? trimmedName : modelSlug;
+}

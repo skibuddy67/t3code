@@ -22,6 +22,15 @@ describe("splitForMiddleTruncate", () => {
     expect(splitForMiddleTruncate("👨‍👩‍👧‍👦", 2)).toBeNull();
   });
 
+  it("keeps a long file name whole as the tail", () => {
+    expect(
+      splitForMiddleTruncate("t3code/apps/web/src/components/chat/TimelineToolActivityIcon.tsx"),
+    ).toEqual({
+      head: "t3code/apps/web/src/components/chat/",
+      tail: "TimelineToolActivityIcon.tsx",
+    });
+  });
+
   it("never starts the tail on a Myanmar vowel sign split off its letter", () => {
     // Intl.Segmenter gives ာ (U+102C) its own cluster, so the cut must move before ရော.
     expect(splitForMiddleTruncate("ဈေးဆိုင် အရောင်းစာရင်း")).toEqual({

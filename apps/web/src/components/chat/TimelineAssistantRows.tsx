@@ -32,6 +32,7 @@ import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
+import { formatTurnTokenStatsDetail, turnTokenStatsParts } from "../../lib/turnTokenStats";
 import { readEnvironmentThreadsWithFamily, readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -321,7 +322,36 @@ function AssistantMessageMeta({
           {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
         </SharedTooltipTrigger>
       )}
+      {!message.streaming && projectedItem?.item.providerTurnId ? (
+        <TurnTokenStatsText providerTurnId={projectedItem.item.providerTurnId} />
+      ) : null}
     </div>
+  );
+}
+
+function TurnTokenStatsText({
+  providerTurnId,
+}: {
+  readonly providerTurnId: NonNullable<
+    Extract<TimelineRow, { kind: "message" }>["projectedItem"]
+  >["item"]["providerTurnId"];
+}) {
+  const ctx = use(TimelineRowCtx);
+  const stats = providerTurnId ? ctx.turnTokenStatsById?.get(providerTurnId) : undefined;
+  if (!stats) return null;
+  const parts = turnTokenStatsParts(stats);
+  if (parts.length === 0) return null;
+  return (
+    <SharedTooltipTrigger
+      render={<span className="inline-flex items-center gap-2.5 text-xs tabular-nums" />}
+      label={formatTurnTokenStatsDetail(stats)}
+    >
+      {parts.map((part) => (
+        <span key={part.key} data-turn-stat={part.label} className="whitespace-nowrap">
+          {part.text}
+        </span>
+      ))}
+    </SharedTooltipTrigger>
   );
 }
 

@@ -6,6 +6,7 @@ import {
   type RuntimeRequestId,
   type EnvironmentId,
   type MessageId,
+  type ProviderTurnId,
   type RunAttemptId,
   type RunId,
   type TurnItemId,
@@ -31,6 +32,7 @@ import { type AssistantCitationTarget } from "./AssistantCitationSource";
 import { type MessagesTimelineRow, type WorkGroupScrollAnchor } from "./MessagesTimeline.logic";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import type { TurnItemDetailSource } from "../../state/queries";
+import type { TurnTokenStats } from "../../lib/turnTokenStats";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 
 /**
@@ -108,6 +110,8 @@ export interface TimelineRowSharedState {
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
   onToggleWorkGroup: (groupId: string, anchorKey: string) => void;
   onToggleWorkEntry: (anchorKey: string) => void;
+  /** Per-turn token stats (tokens, tok/s, TTFT, total time) keyed by provider turn. */
+  turnTokenStatsById?: ReadonlyMap<ProviderTurnId, TurnTokenStats> | undefined;
   onCancelWorktreeSetup: (() => void) | null;
   retryableWorkspacePreparationRunIds: ReadonlySet<RunId>;
   onRetryWorkspacePreparation: ((runId: RunId) => void) | null;

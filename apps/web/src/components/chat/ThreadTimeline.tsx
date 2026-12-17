@@ -2,7 +2,12 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
 import type { TimelineEntriesInput, TimelineEntry } from "../../session-logic";
-import { useThreadNodes, useTimelineVisibleTurnItems } from "../../state/entities";
+import {
+  useThreadNodes,
+  useThreadProviderTurns,
+  useTimelineVisibleTurnItems,
+} from "../../state/entities";
+import { buildTurnTokenStatsById } from "../../lib/turnTokenStats";
 import {
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -40,6 +45,11 @@ export function ThreadTimeline({
 }) {
   const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
   const nodes = useThreadNodes(threadDetailRef);
+  const providerTurns = useThreadProviderTurns(threadDetailRef);
+  const turnTokenStatsById = buildTurnTokenStatsById(
+    providerTurns,
+    visibleTurnItems.map((row) => row.item),
+  );
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
     activeThreadKey,
@@ -66,7 +76,12 @@ export function ThreadTimeline({
   }, [activeThreadKey, detailLoading, entries]);
   return (
     <FileLinkOpenerContext value={openFileLinkFromChat}>
-      <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+      <MessagesTimeline
+        {...timelineProps}
+        syncing={syncing}
+        turnTokenStatsById={turnTokenStatsById}
+        timelineEntries={displayedEntries}
+      />
     </FileLinkOpenerContext>
   );
 }

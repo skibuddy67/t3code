@@ -1,5 +1,6 @@
 import { isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
 
+import { classifyCommand, primaryCommandAction, type CommandActionKind } from "./commandActions.ts";
 import {
   resolveWorkEntryToolPresentation,
   toolGroupAction,
@@ -9,6 +10,7 @@ import {
 
 /** The glyph a work-log row shows when no tool icon replaces it. */
 export type WorkEntryIconName =
+  | "activity"
   | "bot"
   | "brain"
   | "browser"
@@ -17,19 +19,78 @@ export type WorkEntryIconName =
   | "circle-alert"
   | "computer"
   | "code"
+  | "copy"
+  | "database"
   | "device"
+  | "download"
   | "eye"
+  | "flask"
+  | "folder"
+  | "folder-plus"
+  | "git-branch"
   | "globe"
   | "hammer"
+  | "info"
   | "message-circle"
+  | "package"
   | "search"
   | "square-pen"
   | "terminal"
+  | "trash"
   | "pull-request"
   | "t3-code"
   | "wrench"
   | "x"
   | "zap";
+
+function commandActionIconName(kind: CommandActionKind): WorkEntryIconName {
+  switch (kind) {
+    case "build":
+      return "hammer";
+    case "check":
+      return "check";
+    case "test":
+      return "flask";
+    case "install":
+      return "package";
+    case "bootstrap":
+    case "download":
+      return "download";
+    case "run":
+    case "start":
+    case "command":
+      return "terminal";
+    case "search":
+      return "search";
+    case "read":
+    case "inspect":
+      return "eye";
+    case "list":
+      return "folder";
+    case "write":
+    case "edit":
+      return "square-pen";
+    case "create":
+      return "folder-plus";
+    case "copy":
+      return "copy";
+    case "move":
+      return "folder";
+    case "delete":
+      return "trash";
+    case "vcs":
+    case "github":
+      return "git-branch";
+    case "process":
+      return "activity";
+    case "database":
+      return "database";
+    case "config":
+      return "wrench";
+    case "network":
+      return "globe";
+  }
+}
 
 /** A tool group's glyph from what its entries have in common. */
 export function toolGroupSummaryIconName(kind: ToolGroupSummaryKind): WorkEntryIconName {
@@ -117,6 +178,15 @@ export function workEntryIconName(entry: WorkLogPresentationEntry): WorkEntryIco
     return "message-circle";
   }
   if (entry.itemType === "todo_list") return "list-todo";
+  if (entry.itemType === "command_execution") {
+    const structured =
+      payload?.type === "command_execution" ? payload.input?.trim() : undefined;
+    const command = entry.command?.trim() || structured;
+    if (command) {
+      const atom = primaryCommandAction(classifyCommand(command));
+      if (atom) return commandActionIconName(atom.kind);
+    }
+  }
   if (entry.toolSurface) return entry.toolSurface;
   if (payload?.type === "dynamic_tool" && isJavaScriptReplTool(payload.toolName)) return "code";
   const toolPresentation = resolveWorkEntryToolPresentation(entry);

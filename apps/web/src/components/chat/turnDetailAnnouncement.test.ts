@@ -60,7 +60,11 @@ describe("turnDetail", () => {
     entries: ReadonlyArray<TimelineEntry>;
     activity: string | null;
   }>([
-    { name: "a running command", entries: [prompt, command("git")], activity: "Running git" },
+    {
+      name: "a running command",
+      entries: [prompt, command("git")],
+      activity: "Running · Checked repo status",
+    },
     {
       name: "a file change, with the verb its icon stands for",
       entries: [prompt, work("edit", { itemType: "file_change", changedFiles: ["search.ts"] })],
@@ -155,8 +159,8 @@ function speak(level: ScreenReaderAnnouncements, frames: ReadonlyArray<Frame>) {
 describe("nextTurnDetailAnnouncement", () => {
   const turn = [
     frame(null),
-    frame("Running git", [said("first", false)]),
-    frame("Running git", [said("first", false)]),
+    frame("Running · Checked repo status", [said("first", false)]),
+    frame("Running · Checked repo status", [said("first", false)]),
     frame("Reading a.ts", [said("first"), said("second", false)]),
     frame(null, [said("first"), said("second")]),
   ];
@@ -166,7 +170,12 @@ describe("nextTurnDetailAnnouncement", () => {
     { level: "messages", spoken: ["T3 Code: first", "T3 Code: second"] },
     {
       level: "everything",
-      spoken: ["Running git", "T3 Code: first", "Reading a.ts", "T3 Code: second"],
+      spoken: [
+        "Running · Checked repo status",
+        "T3 Code: first",
+        "Reading a.ts",
+        "T3 Code: second",
+      ],
     },
   ])("says each message and step once at the $level level", ({ level, spoken }) => {
     expect(speak(level, turn)).toEqual(spoken);
@@ -175,8 +184,8 @@ describe("nextTurnDetailAnnouncement", () => {
   it("stays silent about what was there when the thread opened", () => {
     expect(
       speak("everything", [
-        frame("Running git", [said("first")]),
-        frame("Running git", [said("first")]),
+        frame("Running · Checked repo status", [said("first")]),
+        frame("Running · Checked repo status", [said("first")]),
         frame("Reading a.ts", [said("first"), said("second", true, true)]),
       ]),
     ).toEqual(["T3 Code: second", "Reading a.ts"]);

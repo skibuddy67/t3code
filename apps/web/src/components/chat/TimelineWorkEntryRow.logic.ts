@@ -1,9 +1,14 @@
 import { mSource, msg } from "gt-react";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
+import {
+  classifyCommand,
+  primaryCommandAction,
+} from "@t3tools/client-runtime/work-log/command-actions";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import type { MessageResolver } from "../../i18n/messages";
+import { commandBrandForTool, type CommandBrandKey } from "./CommandActionIcon";
 import { type TimelineWorkEntry } from "./timelineRowContext";
 
 export function workToneIconClassName(tone: TimelineWorkEntry["tone"]): string {
@@ -82,6 +87,24 @@ ${{ input: JSON.stringify(input, null, 2) }}`),
     addBlock([...new Set(changedFiles)].join("\n"));
   }
   return blocks.length > 0 ? blocks.join("\n\n") : null;
+}
+
+export function workEntryCommandPrimaryAtom(
+  workEntry: Pick<TimelineWorkEntry, "command" | "structuredPayload">,
+) {
+  const structured =
+    workEntry.structuredPayload?.type === "command_execution"
+      ? workEntry.structuredPayload.input
+      : undefined;
+  const command = workEntry.command?.trim() || structured?.trim();
+  if (!command) return null;
+  return primaryCommandAction(classifyCommand(command));
+}
+
+export function workEntryCommandBrand(
+  workEntry: Pick<TimelineWorkEntry, "command" | "structuredPayload">,
+): CommandBrandKey | null {
+  return commandBrandForTool(workEntryCommandPrimaryAtom(workEntry)?.tool);
 }
 
 // Look past the visible label so long destinations and inline delimiters can close.

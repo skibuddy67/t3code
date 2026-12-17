@@ -60,6 +60,7 @@ const EMPTY_VISIBLE_TURN_ITEMS: OrchestrationV2ThreadProjection["visibleTurnItem
 const EMPTY_THREAD_STRUCTURE_TURN_ITEMS: ReadonlyArray<ThreadStructureVisibleTurnItem> =
   Object.freeze([]);
 const EMPTY_CHECKPOINT_SUMMARIES: ReadonlyArray<ThreadCheckpointSummary> = Object.freeze([]);
+const EMPTY_PROVIDER_TURNS: ThreadStructure["providerTurns"] = Object.freeze([]);
 
 /**
  * Changes when the agent may have changed the workspace, so file views and host images refresh.
@@ -711,6 +712,22 @@ export function makeTurnSubagentsSelector() {
 }
 
 /** @public */
+export function makeProviderTurnsSelector() {
+  let previous: Pick<ThreadStructure, "providerTurns"> | null = null;
+  let value = EMPTY_PROVIDER_TURNS;
+  return (projection: Pick<ThreadStructure, "providerTurns"> | null) => {
+    if (projection === null) {
+      previous = null;
+      value = EMPTY_PROVIDER_TURNS;
+    } else if (projection.providerTurns !== previous?.providerTurns) {
+      previous = projection;
+      value = projection.providerTurns;
+    }
+    return value;
+  };
+}
+
+/** @public */
 export function makeCheckpointSummariesSelector() {
   let previous: Pick<ThreadStructure, "checkpoints" | "checkpointScopes" | "messages"> | null =
     null;
@@ -1055,6 +1072,10 @@ export function createEnvironmentThreadDetailAtoms<E>(
     "environment-thread-checkpoint-summaries",
     makeCheckpointSummariesSelector,
   );
+  const providerTurnsAtomFamily = structureFamily(
+    "environment-thread-provider-turns",
+    makeProviderTurnsSelector,
+  );
 
   const lastVisitedAtAtomFamily = Atom.family((key: string) =>
     Atom.make(
@@ -1133,6 +1154,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
     turnSubagentsAtom: (ref: ScopedThreadRef) => turnSubagentsAtomFamily(threadKey(ref)),
     checkpointSummariesAtom: (ref: ScopedThreadRef) =>
       checkpointSummariesAtomFamily(threadKey(ref)),
+    providerTurnsAtom: (ref: ScopedThreadRef) => providerTurnsAtomFamily(threadKey(ref)),
     stateAtom: (ref: ScopedThreadRef) => threadStateValueAtomFamily(threadKey(ref)),
     threadAtom: (ref: ScopedThreadRef) => threadAtomFamily(threadKey(ref)),
     latestForkTargetAtom: (ref: ScopedThreadRef | null) =>

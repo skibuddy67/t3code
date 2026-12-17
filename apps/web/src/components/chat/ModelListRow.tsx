@@ -2,15 +2,15 @@ import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { CheckIcon, StarIcon } from "lucide-react";
-import { getDisplayModelName } from "./providerIconUtils";
+import { getDisplayModelName, getModelSourceLabel } from "./providerIconUtils";
 import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
-import { Kbd } from "../ui/kbd";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { ModelFamilyIcon, resolveModelFamily } from "./ModelFamilyIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const ModelListRow = memo(function ModelListRow(props: {
@@ -34,7 +34,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
   showNewBadge?: boolean;
   unavailable?: boolean;
   notice?: string | undefined;
-  jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
 }) {
@@ -44,6 +43,12 @@ export const ModelListRow = memo(function ModelListRow(props: {
     name: props.name,
     subProvider: props.subProvider,
   };
+  const sourceLabel = getModelSourceLabel(props.slug, props.providerDisplayName);
+  const family = resolveModelFamily({ slug: props.slug, name: props.name });
+  const subProvider =
+    props.subProvider && props.subProvider.trim().toLowerCase() !== sourceLabel.trim().toLowerCase()
+      ? props.subProvider
+      : undefined;
 
   const row = (
     <ComboboxItem
@@ -58,20 +63,23 @@ export const ModelListRow = memo(function ModelListRow(props: {
           "data-disabled:pointer-events-auto data-disabled:cursor-not-allowed",
       )}
     >
-      {/* One row shape in every tab: the logo names the provider, so Favorites needs no second line. */}
-      <ProviderInstanceIcon
-        driverKind={props.driverKind}
-        displayName={props.providerDisplayName}
-        accentColor={props.providerAccentColor}
-        acpRegistryAgentId={props.acpRegistryAgentId}
-        acpRegistryIconUrl={props.acpRegistryIconUrl}
-        showBadge={props.showInstanceBadge}
-        badgeText={props.providerBadgeText}
-        className="h-4"
-        size="compact"
-        iconClassName="size-4"
-        indicatorBackground="var(--popover)"
-      />
+      {family ? (
+        <ModelFamilyIcon family={family} className="mt-0.5 size-4 self-start" />
+      ) : (
+        <ProviderInstanceIcon
+          driverKind={props.driverKind}
+          displayName={props.providerDisplayName}
+          accentColor={props.providerAccentColor}
+          acpRegistryAgentId={props.acpRegistryAgentId}
+          acpRegistryIconUrl={props.acpRegistryIconUrl}
+          showBadge={props.showInstanceBadge}
+          badgeText={props.providerBadgeText}
+          className="mt-0.5 h-4 self-start"
+          size="compact"
+          iconClassName="size-4"
+          indicatorBackground="var(--popover)"
+        />
+      )}
       <div className="min-w-0 flex-1 text-left">
         <div className="flex min-w-0 items-center gap-2">
           <div
@@ -87,11 +95,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
             <span className="sr-only">, {props.providerDisplayName}</span>
           </div>
           {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
-          {props.subProvider ? (
-            <span className="min-w-0 shrink truncate text-xs text-muted-foreground/70">
-              {props.subProvider}
-            </span>
-          ) : null}
           {props.showNewBadge ? (
             <span
               className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
@@ -106,6 +109,19 @@ export const ModelListRow = memo(function ModelListRow(props: {
             </Badge>
           ) : null}
         </div>
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-snug text-muted-foreground">
+          <span className="truncate">{sourceLabel}</span>
+          {subProvider ? (
+            <>
+              <span aria-hidden="true" className="shrink-0 text-muted-foreground/60">
+                ·
+              </span>
+              <span className="min-w-0 shrink truncate text-muted-foreground/70">
+                {subProvider}
+              </span>
+            </>
+          ) : null}
+        </div>
         {props.notice ? (
           <div
             className="mt-1 text-xs font-normal leading-snug text-muted-foreground wrap-break-word"
@@ -116,7 +132,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
         ) : null}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5 self-start pt-0.5">
         <SharedTooltipTrigger
           render={
             <Button
@@ -145,7 +161,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
           label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
           align="center"
         />
-        {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}
       </div>
     </ComboboxItem>
   );

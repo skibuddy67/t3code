@@ -26,6 +26,7 @@ import {
 import type { CutOffRun } from "@t3tools/client-runtime/state/thread-history-merge";
 import type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
+import { commandActionLabel } from "@t3tools/client-runtime/work-log/command-actions";
 import {
   commandDisplayText,
   commandProgramName,
@@ -90,7 +91,7 @@ import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
 import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { formatActionPath } from "../../filePathDisplay";
 import type { MessageResolver } from "../../i18n/messages";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import {
@@ -163,9 +164,7 @@ function workEntryReadRawPaths(entry: WorkLogEntry): readonly string[] {
 }
 
 function workEntryReadPaths(entry: WorkLogEntry, workspaceRoot: string | undefined): string[] {
-  return workEntryReadRawPaths(entry).map((filePath) =>
-    formatWorkspaceRelativePath(filePath, workspaceRoot),
-  );
+  return workEntryReadRawPaths(entry).map((filePath) => formatActionPath(filePath, workspaceRoot));
 }
 
 /** Components pass `useMessages()` so the label follows a language switch. */
@@ -173,6 +172,7 @@ export function workEntryDisplayLabel(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
   resolve: MessageResolver = mSource,
+  windowsHost = false,
 ) {
   if (entry.itemType === "system_notice") return entry.label;
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
@@ -185,7 +185,16 @@ export function workEntryDisplayLabel(
     const label = workEntryCommandDescription(entry, resolve);
     if (label) return label;
   }
-  if (entry.command?.trim()) return commandDisplayText(entry.command);
+  if (entry.command?.trim()) {
+    const label = commandActionLabel(entry.command, {
+      status: "completed",
+      windowsHost,
+      resolve,
+      formatPath: (path) => formatActionPath(path, workspaceRoot),
+    });
+    if (label) return label;
+    return commandDisplayText(entry.command);
+  }
   const commandless = commandlessCommandLabel(
     entry,
     liveActivityToolStatus(entry.toolLifecycleStatus, false),
@@ -220,7 +229,7 @@ export function workEntryDisplayLabel(
   }
   const [firstPath] = entry.changedFiles ?? [];
   if (firstPath) {
-    const path = formatWorkspaceRelativePath(firstPath, workspaceRoot);
+    const path = formatActionPath(firstPath, workspaceRoot);
     return entry.changedFiles!.length === 1
       ? (workEntryFileLabel(entry, resolve, path) ?? path)
       : resolve(
@@ -293,6 +302,13 @@ export function liveWorkEntryLabel(
   if (description) return description;
   const command = entry.command?.trim();
   if (command) {
+    const label = commandActionLabel(command, {
+      status,
+      windowsHost,
+      resolve,
+      formatPath: (path) => formatActionPath(path, workspaceRoot),
+    });
+    if (label) return label;
     const program = commandProgramName(command, windowsHost);
     if (program == null) {
       return genericCommandStatusLabel(status, resolve);

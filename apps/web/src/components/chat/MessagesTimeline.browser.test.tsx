@@ -859,7 +859,14 @@ describe("MessagesTimeline work rows", () => {
     expect(screen.text()).toContain("L2115-2154");
     expect(screen.text()).not.toContain("Read file ");
 
-    await userEvent.hover(page.getByText("worker.ts", { exact: true }));
+    const pathLabel = await vi.waitFor(() => {
+      const element = [...document.querySelectorAll("span")].find(
+        (span) => span.textContent === "worker.ts" && span.className.includes("text-foreground/90"),
+      );
+      expect(element).toBeDefined();
+      return element!;
+    });
+    await userEvent.hover(pathLabel);
     await vi.waitFor(() => {
       const viewport = document.querySelector('[data-slot="tooltip-viewport"]');
       expect(viewport?.textContent).toBe(path);
@@ -2962,7 +2969,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
   await vi.waitFor(() => {
     const row = screen.container.querySelector('[data-work-entry-id="cmd-trailing-running"]');
     expect(row).not.toBeNull();
-    expect(row?.textContent).toContain("git status");
+    expect(row?.textContent).toContain("Checked repo status");
   });
 });
 

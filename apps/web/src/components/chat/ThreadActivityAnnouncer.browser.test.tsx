@@ -87,7 +87,7 @@ describe("ThreadActivityAnnouncer", () => {
       ["Working", "T3 Code: Checking the repo"],
       ["Needs approval", "T3 Code: Checking the repo"],
       ["Needs approval", "T3 Code: Checking the repo"],
-      ["Needs approval", "Running rg"],
+      ["Needs approval", "Running · Searched code"],
     ]);
   });
 });

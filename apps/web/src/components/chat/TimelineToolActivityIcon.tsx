@@ -6,18 +6,29 @@ import { getProjectFaviconCacheKey } from "@t3tools/shared/projectFavicon";
 import { use, useState } from "react";
 import { T3Wordmark } from "../T3Wordmark";
 import {
+  ActivityIcon,
   BotIcon,
   BrainIcon,
   CheckIcon,
   CircleAlertIcon,
+  CopyIcon,
+  DatabaseIcon,
+  DownloadIcon,
   EyeIcon,
+  FlaskConicalIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  GitBranchIcon,
   GlobeIcon,
+  InfoIcon,
   ListTodoIcon,
   MessageCircleIcon,
+  PackageIcon,
   SearchIcon,
   SmartphoneIcon,
   SquarePenIcon,
   TerminalIcon,
+  Trash2Icon,
   HammerIcon,
   WrenchIcon,
   Code2Icon,
@@ -26,6 +37,7 @@ import {
 } from "lucide-react";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
+import { CommandActionIcon, type CommandBrandKey } from "./CommandActionIcon";
 import { TimelineRowCtx } from "./timelineRowContext";
 
 export const failedToolIconClassName = "text-tool-error-icon/40";
@@ -57,11 +69,20 @@ function BrowserAppIcon({ className }: { className: string }) {
 export function ToolActivityIconView(props: {
   icon: ToolActivityIcon | undefined;
   fallbackName: WorkEntryIconName;
+  brand?: CommandBrandKey | null | undefined;
   className: string;
   muted: boolean;
 }) {
   const fallbackClassName = cn(props.className, props.muted && "opacity-70 light:brightness-60");
   if (!props.icon) {
+    if (props.brand) {
+      return (
+        <CommandActionIcon
+          brand={props.brand}
+          className={cn(props.className, props.muted && "opacity-70")}
+        />
+      );
+    }
     return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
   }
   if (props.icon._tag === "website") {
@@ -210,6 +231,28 @@ function ToolActivityImageIcon(props: {
 
 function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className: string }) {
   switch (name) {
+    case "activity":
+      return <ActivityIcon className={className} aria-hidden />;
+    case "copy":
+      return <CopyIcon className={className} aria-hidden />;
+    case "database":
+      return <DatabaseIcon className={className} aria-hidden />;
+    case "download":
+      return <DownloadIcon className={className} aria-hidden />;
+    case "flask":
+      return <FlaskConicalIcon className={className} aria-hidden />;
+    case "folder":
+      return <FolderIcon className={className} aria-hidden />;
+    case "folder-plus":
+      return <FolderPlusIcon className={className} aria-hidden />;
+    case "git-branch":
+      return <GitBranchIcon className={className} aria-hidden />;
+    case "info":
+      return <InfoIcon className={className} aria-hidden />;
+    case "package":
+      return <PackageIcon className={className} aria-hidden />;
+    case "trash":
+      return <Trash2Icon className={className} aria-hidden />;
     case "pull-request":
       return <PullRequestGlyph.pullRequest className={className} aria-hidden />;
     case "bot":
