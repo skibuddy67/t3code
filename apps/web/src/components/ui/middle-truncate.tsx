@@ -23,7 +23,7 @@ export function MiddleTruncate({
   const direction = textDirection(value);
   // A head/tail split lays out left to right, so right-to-left text keeps one end-cut span.
   const raw = direction === "rtl" ? null : splitForMiddleTruncate(value, tail);
-  const split = raw && collapseSegments(raw);
+  const split = raw && collapseMiddleTruncateSegments(raw);
   const headRef = useRef<HTMLSpanElement>(null);
   const head = split?.head;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fits the head span's DOM text and refits it through a ResizeObserver
@@ -153,11 +153,15 @@ function measureSlack(head: HTMLElement) {
 // The segments render pre so the space at the cut survives, so collapse here what CSS
 // would have (not \s: em and no-break spaces are kept). Split first, so the tail length
 // still counts the raw value.
-function collapseSegments(split: { head: string; tail: string }) {
+export function collapseMiddleTruncateSegments(split: { head: string; tail: string }) {
   const collapse = (text: string) => text.replace(/[ \t\n\r\f]+/g, " ");
-  const head = collapse(split.head).replace(/^ /, "");
-  const tail = collapse(split.tail).replace(/ $/, "");
-  return { head, tail: head.endsWith(" ") ? tail.replace(/^ /, "") : tail };
+  const rawHead = collapse(split.head).replace(/^ /, "");
+  const rawTail = collapse(split.tail).replace(/ $/, "");
+  const head = rawHead.replace(/ $/, "");
+  // A flex item trims leading whitespace under `whitespace-nowrap` parents; keep the
+  // boundary space as a non-breaking space so adjacent labels never run together.
+  const boundarySpace = head.length > 0 && (rawHead.endsWith(" ") || rawTail.startsWith(" "));
+  return { head, tail: `${boundarySpace ? "\u00a0" : ""}${rawTail.replace(/^ /, "")}` };
 }
 
 const DEFAULT_TAIL = 10;

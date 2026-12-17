@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { splitForMiddleTruncate } from "./middle-truncate";
+import { collapseMiddleTruncateSegments, splitForMiddleTruncate } from "./middle-truncate";
 
 describe("splitForMiddleTruncate", () => {
   it("keeps a short last path segment whole", () => {
@@ -28,6 +28,19 @@ describe("splitForMiddleTruncate", () => {
     ).toEqual({
       head: "t3code/apps/web/src/components/chat/",
       tail: "TimelineToolActivityIcon.tsx",
+    });
+  });
+
+  it("keeps the boundary space between head and tail as a non-breaking space", () => {
+    expect(collapseMiddleTruncateSegments({ head: "Edited", tail: " AGENTS.md" })).toEqual({
+      head: "Edited",
+      tail: "\u00a0AGENTS.md",
+    });
+    expect(
+      collapseMiddleTruncateSegments({ head: "Pushed HEAD:main ", tail: "· +4 more" }),
+    ).toEqual({
+      head: "Pushed HEAD:main",
+      tail: "\u00a0· +4 more",
     });
   });
 
