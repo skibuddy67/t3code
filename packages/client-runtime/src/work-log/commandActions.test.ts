@@ -64,6 +64,12 @@ describe("commandActionLabel", () => {
       "Cloned t3code · +3 more",
     ],
     ['git config --local user.name "Pirate Token"', {}, "Configured git identity"],
+    ["git branch --show-current", {}, "Checked current branch"],
+    ["git branch", {}, "Listed branches"],
+    ["git branch -a", {}, "Listed branches"],
+    ["git branch feature/new", {}, "Created branch feature/new"],
+    ["git branch -d feature/old", {}, "Deleted branch feature/old"],
+    ["git branch -m old new", {}, "Renamed branch old → new"],
     [
       "gh auth switch --user PirateTokenThemeSong 2>&1 | Out-String; gh auth status 2>&1 | Out-String; gh repo fork pingdotgg/t3code --clone=false; Start-Sleep -Seconds 3; gh repo view PirateTokenThemeSong/t3code",
       {},

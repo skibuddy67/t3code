@@ -1922,8 +1922,26 @@ function classifyVcs(
         rest,
         new Set(["--contains", "--merged", "--no-merged", "--sort", "--format", "--points-at"]),
       );
-      const name = parsed.positionals[0];
-      return vcsAtom({ kind: "vcs", verb: "branch-create", names: name ? [name] : [] });
+      const names = parsed.positionals;
+      if (hasAnyFlag(parsed, "--show-current")) {
+        return vcsAtom({ kind: "vcs", verb: "branch-current" });
+      }
+      if (hasAnyFlag(parsed, "-d", "-D", "--delete")) {
+        return vcsAtom({ kind: "vcs", verb: "branch-delete", names });
+      }
+      if (hasAnyFlag(parsed, "-m", "-M", "--move")) {
+        return vcsAtom({ kind: "vcs", verb: "branch-rename", names });
+      }
+      if (hasAnyFlag(parsed, "-c", "-C", "--copy")) {
+        return vcsAtom({ kind: "vcs", verb: "branch-copy", names });
+      }
+      if (
+        names[0] !== undefined &&
+        !hasAnyFlag(parsed, "-l", "--list", "-a", "--all", "-r", "--remotes", "-v", "-vv")
+      ) {
+        return vcsAtom({ kind: "vcs", verb: "branch-create", names: [names[0]] });
+      }
+      return vcsAtom({ kind: "vcs", verb: "branch-list", names });
     }
     case "tag": {
       const parsed = parseArgs(
@@ -3566,6 +3584,22 @@ function vcsLabel(
       return resolve(msg("Listed stashes"));
     case "branch-list":
       return resolve(msg("Listed branches"));
+    case "branch-current":
+      return resolve(msg("Checked current branch"));
+    case "branch-delete":
+      return name
+        ? resolve(msg`Deleted branch ${{ branch: name }}`)
+        : resolve(msg("Deleted branch"));
+    case "branch-rename": {
+      const from = atom.names[0];
+      const to = atom.names[1];
+      if (from && to) return resolve(msg`Renamed branch ${{ from }} → ${{ to }}`);
+      return from
+        ? resolve(msg`Renamed branch ${{ branch: from }}`)
+        : resolve(msg("Renamed branch"));
+    }
+    case "branch-copy":
+      return name ? resolve(msg`Copied branch ${{ branch: name }}`) : resolve(msg("Copied branch"));
     case "tag-list":
       return name
         ? resolve(msg`Listed tags matching ${{ pattern: name }}`)
