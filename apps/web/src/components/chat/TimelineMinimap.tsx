@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type MouseEvent,
   type Ref,
   type SyntheticEvent,
@@ -11,6 +12,8 @@ import {
 import { createPortal } from "react-dom";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { isElectron } from "~/env";
+import { setMinimapAudioActive, useMinimapAudioSync } from "./minimapAudioSync";
 import { Button } from "../ui/button";
 import {
   resolveTimelineMinimapHeightStyle,
@@ -23,7 +26,43 @@ import {
 } from "./MessagesTimeline.logic";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
+import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
 import { observeResize } from "~/lib/observeResize";
+
+function observeSyncedWave(wave: HTMLSpanElement | null) {
+  return observeMinimapWave(wave, true);
+}
+
+function observeMinimapWave(wave: HTMLSpanElement | null, sync = false) {
+  const view = wave?.ownerDocument.defaultView;
+  const rail = wave?.parentElement;
+  if (!wave || !view || !rail) return;
+  const motion = sync ? view.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const update = () => {
+    const { visible, focused } = getDocumentActivity(view);
+    wave.hidden = !visible || !focused;
+    if (motion)
+      setMinimapAudioActive(
+        rail,
+        !wave.hidden && wave.hasAttribute("data-in-view") && !motion.matches,
+      );
+  };
+  update();
+  motion?.addEventListener("change", update);
+  const unsubscribe = subscribeDocumentActivity(update, view);
+  const observer = new view.IntersectionObserver((entries) => {
+    wave.toggleAttribute("data-in-view", entries.at(-1)?.isIntersecting ?? false);
+    update();
+  });
+  observer.observe(wave);
+  return () => {
+    motion?.removeEventListener("change", update);
+    if (motion) setMinimapAudioActive(rail, false);
+    unsubscribe();
+    observer.takeRecords();
+    observer.disconnect();
+  };
+}
 
 // A release outside the window can skip `mouseup`, so the next button-free
 // `mousemove` also counts.
@@ -67,6 +106,7 @@ export function TimelineMinimap({
   onSelect: (item: TimelineMinimapItem) => void;
 }) {
   const gt = useGT();
+  const [sync] = useMinimapAudioSync();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   // Owned here, not by the timeline, so scroll and streaming re-render only the minimap.
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
@@ -303,6 +343,8 @@ export function TimelineMinimap({
       )}
       {/* Everything visible is painted outside the scroller, or macOS scroll bounce drags it with the messages. */}
       <div
+        data-minimap-visible
+        data-minimap-interactive={hoveredControl !== null || focus !== null ? "true" : undefined}
         className={cn(
           "pointer-events-none absolute bottom-0 left-0 top-[calc(-1*var(--chat-header-height,0px))] z-40 select-none",
           !hasPersistentGutter &&
@@ -317,6 +359,14 @@ export function TimelineMinimap({
             left: hitStripLeft,
           }}
         >
+          {hasPersistentGutter && railHeight > 0 ? (
+            <span
+              aria-hidden="true"
+              ref={isElectron && sync ? observeSyncedWave : observeMinimapWave}
+              className="minimap-wave pointer-events-none absolute -inset-y-px right-0 left-[min(0.5rem,33.333%)] max-w-3 overflow-hidden"
+              style={{ maskSize: `100% ${railHeight / (markCount - 1)}px` }}
+            />
+          ) : null}
           {focus?.control === "rail" && focus.visible ? (
             <span
               className="absolute inset-y-0 left-0 ring-2 ring-inset ring-ring/70"
@@ -367,7 +417,12 @@ export function TimelineMinimap({
                     }
                   };
                 }}
-                style={{ top }}
+                style={
+                  {
+                    top,
+                    "--beat": `var(--beat-${5 - Math.abs((index % 10) - 5)}, 0.333)`,
+                  } as CSSProperties
+                }
               />
             );
           })}
