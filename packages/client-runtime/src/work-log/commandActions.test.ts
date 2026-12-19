@@ -126,6 +126,11 @@ describe("commandActionLabel", () => {
     ["npx tsc --noEmit", "Typechecked project"],
     ["docker build .", "Built project"],
     ["docker compose up -d", "Started compose"],
+    ["docker info --format '{{.ServerVersion}}'", "Inspected Docker"],
+    [
+      "docker info *> $null; if ($LASTEXITCODE -ne 0) { Start-Process \"C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe\"; for ($i = 0; $i -lt 45; $i++) { docker info *> $null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 2 } }; docker info --format '{{.ServerVersion}}'",
+      "Started Docker Desktop.exe & inspected Docker",
+    ],
     ["docker pull ghcr.io/astral-sh/uv:0.9.5", "Pulled ghcr.io/astral-sh/uv:0.9.5"],
     ["docker push ghcr.io/astral-sh/uv:0.9.5", "Pushed ghcr.io/astral-sh/uv:0.9.5"],
     [

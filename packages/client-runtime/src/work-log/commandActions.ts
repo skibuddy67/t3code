@@ -312,6 +312,14 @@ const NOISE_PROGRAMS = new Set([
   "printf",
   "write-output",
   "write-host",
+  "break",
+  "continue",
+  "return",
+  "exit",
+  "then",
+  "fi",
+  "done",
+  "esac",
   "select-object",
   "format-list",
   "format-table",
@@ -1027,6 +1035,7 @@ function classifyGeneric(
 ): SegmentOutcome {
   const toolDisplay = commandToolDisplayName(prog.key);
   const candidates: Candidate[] = [];
+  const flagCandidates: Candidate[] = [];
   let order = 0;
   const pushCandidate = (word: string) => {
     const match = matchVerbWord(word, prog.key);
@@ -1044,8 +1053,8 @@ function classifyGeneric(
   // Program name stems first (covers `make`, `find`, `eslint`-style single verbs).
   for (const word of wordTokensForProgram(prog.key)) pushCandidate(word);
 
-  // Then command words and long flags after the program. Values of flags still enter
-  // the list, but only words that name a known semantic verb match.
+  // Then command words, with flag names only used when no positional verb matched
+  // (so `docker info --format …` stays an inspect, not a format check).
   const nonVerbWords: string[] = [];
   const doubleDashIndex = args.indexOf("--");
   for (let argIndex = 0; argIndex < args.length; argIndex += 1) {
@@ -1055,7 +1064,7 @@ function classifyGeneric(
       if (flagWord && !flagWord.startsWith("-")) {
         const match = matchVerbWord(flagWord, prog.key);
         if (match) {
-          candidates.push({
+          flagCandidates.push({
             kind: match.kind,
             word: match.word,
             index: order,
@@ -1105,8 +1114,9 @@ function classifyGeneric(
     };
   }
 
+  const pool = candidates.length > 0 ? candidates : flagCandidates;
   let best: Candidate | null = null;
-  for (const candidate of candidates) {
+  for (const candidate of pool) {
     if (
       !best ||
       candidate.specificity > best.specificity ||
@@ -1405,6 +1415,18 @@ function finishCmdlet(
   rawText: string,
 ): SegmentOutcome {
   const combined = splitTargets([...pathValues, ...parsed.positionals]);
+  if (prog.key === "start-process") {
+    const split = splitTargets([...pathValues, ...parsed.positionals]);
+    const target = split.paths[0] ?? split.names[0];
+    const atom = makeAtom({
+      kind: "start",
+      tool: "powershell",
+      toolName: prog.name,
+      verb: "start",
+      names: target ? [basenameOf(target)] : [],
+    });
+    return { noise: false, atoms: [atom], programKey: prog.key, raw: rawText };
+  }
   switch (prog.key) {
     case "get-childitem": {
       const paths = combined.paths.length > 0 ? combined.paths : positional.paths;
@@ -3094,6 +3116,14 @@ function classifyArgv(tokens: ReadonlyArray<string>, rawText: string): SegmentOu
   const launcher = classifyLauncher(prog, args, rawText);
   if (launcher) return launcher;
 
+  if (
+    prog.key === "start-process" ||
+    prog.key === "expand-archive" ||
+    prog.key === "compress-archive" ||
+    prog.key === "invoke-expression"
+  ) {
+    return classifyCmdlet(prog, args, rawText);
+  }
   if (VCS_TOOLS.has(prog.key)) return classifyVcs(prog, args, rawText);
   if (prog.key === "gh") return classifyGitHub(prog, args, rawText);
 
@@ -3340,6 +3370,30 @@ function innerParenthesizedExpression(text: string): string | null {
   return null;
 }
 
+const POWER_SHELL_CONTROL_KEYWORDS = new Set([
+  "if",
+  "elseif",
+  "else",
+  "for",
+  "foreach",
+  "while",
+  "do",
+  "until",
+  "switch",
+  "try",
+  "catch",
+  "finally",
+  "trap",
+  "function",
+  "filter",
+  "then",
+  "do",
+]);
+
+function withoutBraces(tokens: ReadonlyArray<string>): string[] {
+  return tokens.filter((token) => token !== "{" && token !== "}");
+}
+
 function classifySegmentText(segment: string, depth: number): SegmentOutcome {
   const inner = innerParenthesizedExpression(segment);
   const text = inner ?? segment;
@@ -3347,7 +3401,25 @@ function classifySegmentText(segment: string, depth: number): SegmentOutcome {
   if (!tokenized) return NOISE_OUTCOME;
   const tokens = unwrapCommandTokens(tokenized.tokens);
   if (!tokens || tokens.length === 0) return NOISE_OUTCOME;
-  const outcome = classifyArgv(tokens, text);
+  const first = tokens[0]!.toLowerCase();
+  if (POWER_SHELL_CONTROL_KEYWORDS.has(first)) {
+    if (first === "function" || first === "filter") return NOISE_OUTCOME;
+    const brace = tokens.indexOf("{");
+    if (brace >= 0) {
+      const body = withoutBraces(tokens.slice(brace + 1));
+      if (body.length === 0) return NOISE_OUTCOME;
+      return classifyArgv(body, text);
+    }
+    if (first === "then" || first === "do" || first === "else") {
+      const rest = withoutBraces(tokens.slice(1));
+      if (rest.length === 0) return NOISE_OUTCOME;
+      return classifyArgv(rest, text);
+    }
+    return NOISE_OUTCOME;
+  }
+  const cleaned = withoutBraces(tokens);
+  if (cleaned.length === 0) return NOISE_OUTCOME;
+  const outcome = classifyArgv(cleaned, text);
   return depth > 0 ? outcome : outcome;
 }
 
