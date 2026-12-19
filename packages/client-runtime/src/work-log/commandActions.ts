@@ -2715,6 +2715,135 @@ function classifyProcess(
   };
 }
 
+const SSH_VALUE_FLAGS = new Set([
+  "-B",
+  "-b",
+  "-c",
+  "-D",
+  "-E",
+  "-e",
+  "-F",
+  "-I",
+  "-i",
+  "-J",
+  "-L",
+  "-l",
+  "-m",
+  "-O",
+  "-o",
+  "-P",
+  "-p",
+  "-Q",
+  "-R",
+  "-S",
+  "-W",
+  "-w",
+]);
+
+function classifySsh(
+  prog: ProgramName,
+  args: ReadonlyArray<string>,
+  rawText: string,
+): SegmentOutcome {
+  let destination: string | undefined;
+  let loginUser: string | undefined;
+  const remoteTokens: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i]!;
+    if (destination !== undefined) {
+      remoteTokens.push(token);
+      continue;
+    }
+    if (token === "--") continue;
+    if (token.startsWith("-") && token.length > 1) {
+      if (SSH_VALUE_FLAGS.has(token)) {
+        const value = args[i + 1];
+        if (token === "-l" && value) loginUser = value;
+        if (value !== undefined) i += 1;
+      } else if (token.length > 2 && SSH_VALUE_FLAGS.has(token.slice(0, 2))) {
+        if (token.startsWith("-l")) loginUser = token.slice(2);
+      }
+      continue;
+    }
+    destination = token;
+  }
+
+  let target: string | null = null;
+  if (destination) {
+    const scheme = /^ssh:\/\//iu.test(destination);
+    target = destination.replace(/^ssh:\/\//iu, "").replace(/\/+$/u, "");
+    if (scheme) target = target.replace(/:\d+$/u, "");
+    if (loginUser && !target.includes("@")) target = `${loginUser}@${target}`;
+  }
+  const connectAtom = makeAtom({
+    kind: "network",
+    tool: prog.key,
+    toolName: prog.name,
+    verb: "connect",
+    names: target ? [target] : [],
+  });
+  const remoteCommand = remoteTokens.join(" ").trim();
+  const remoteAtoms =
+    remoteCommand && remoteCommand !== "-" ? classifyCommandInternal(remoteCommand, 1).atoms : [];
+  return {
+    noise: false,
+    atoms: [connectAtom, ...remoteAtoms],
+    programKey: prog.key,
+    raw: rawText,
+  };
+}
+
+function classifyContainerTool(
+  prog: ProgramName,
+  args: ReadonlyArray<string>,
+  rawText: string,
+): SegmentOutcome {
+  if (prog.key !== "docker") return classifyGeneric(prog, args, rawText);
+  const globalValueFlags = new Set([
+    "-H",
+    "--host",
+    "--context",
+    "-c",
+    "--config",
+    "-l",
+    "--log-level",
+    "--tlscacert",
+    "--tlscert",
+    "--tlskey",
+  ]);
+  let actionIndex = -1;
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i]!;
+    if (token === "--") {
+      actionIndex = i + 1;
+      break;
+    }
+    if (!token.startsWith("-")) {
+      actionIndex = i;
+      break;
+    }
+    if (globalValueFlags.has(token)) i += 1;
+  }
+  const action = (args[actionIndex] ?? "").toLowerCase();
+  if (action !== "pull" && action !== "push") return classifyGeneric(prog, args, rawText);
+  const parsed = parseArgs(args.slice(actionIndex + 1), new Set(["--platform"]));
+  const image = parsed.positionals[0];
+  return {
+    noise: false,
+    atoms: [
+      makeAtom({
+        kind: "download",
+        tool: prog.key,
+        toolName: prog.name,
+        verb: action,
+        names: image ? [image] : [],
+      }),
+    ],
+    programKey: prog.key,
+    raw: rawText,
+  };
+}
+
 function classifyNetwork(
   prog: ProgramName,
   args: ReadonlyArray<string>,
@@ -2723,7 +2852,7 @@ function classifyNetwork(
   const parsed = parseArgs(args, new Set(["-p", "-i", "-c", "--count", "--port", "-l", "--user"]));
   const targets = splitTargets(parsed.positionals);
   const verb =
-    prog.key === "ssh" || prog.key === "telnet" || prog.key === "nc"
+    prog.key === "telnet" || prog.key === "nc"
       ? "connect"
       : prog.key === "ping"
         ? "ping"
@@ -3105,8 +3234,8 @@ function classifyArgv(tokens: ReadonlyArray<string>, rawText: string): SegmentOu
   if (prog.key === "systemctl" || prog.key === "service") {
     return classifySystemService(prog, args, rawText);
   }
+  if (prog.key === "ssh") return classifySsh(prog, args, rawText);
   if (
-    prog.key === "ssh" ||
     prog.key === "telnet" ||
     prog.key === "nc" ||
     prog.key === "ping" ||
@@ -3145,6 +3274,8 @@ function classifyArgv(tokens: ReadonlyArray<string>, rawText: string): SegmentOu
       raw: rawText,
     };
   }
+
+  if (prog.key === "docker") return classifyContainerTool(prog, args, rawText);
 
   return classifyGeneric(prog, args, rawText);
 }
@@ -3368,6 +3499,7 @@ function isVcsMutation(verb: string | null): boolean {
 
 function atomRank(atom: CommandActionAtom): number {
   if (atom.kind === "vcs") return isVcsMutation(atom.verb) ? 5 : 3;
+  if (atom.kind === "network" && atom.verb === "connect") return 5;
   if (atom.kind === "github") return atom.detail === "mutation" ? 5 : 3;
   if (atom.kind === "config") return atom.verb?.startsWith("auth") ? 4 : 4;
   return RANK_BY_KIND[atom.kind];
@@ -3971,6 +4103,16 @@ function atomLabel(
         ? resolve(msg`Removed ${{ target: targetWithMore }}`)
         : resolve(msg("Removed files"));
     case "download": {
+      if (atom.verb === "pull" || atom.verb === "push") {
+        if (atom.verb === "pull") {
+          return firstName
+            ? resolve(msg`Pulled ${{ image: firstName }}`)
+            : resolve(msg("Pulled image"));
+        }
+        return firstName
+          ? resolve(msg`Pushed ${{ image: firstName }}`)
+          : resolve(msg("Pushed image"));
+      }
       const url = atom.urls[0];
       const shown = url ? stripUrlScheme(url) : (firstName ?? null);
       return shown
