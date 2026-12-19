@@ -352,6 +352,9 @@ export function workEntryIsVisibleInGroup(
 }
 const TIMELINE_MINIMAP_ITEM_SPACING = 8;
 export const TIMELINE_MINIMAP_MIN_ITEMS = 2;
+// Loaded turns populate the minimap; an older history page is prefetched when the
+// initial snapshot gives fewer than this (some servers cap the opening page at 10).
+export const TIMELINE_MINIMAP_PREFETCH_USER_TURNS = 20;
 export const TIMELINE_MINIMAP_TARGET_OFFSET = 24;
 // Relative to the timeline, not the viewport, so an open terminal shrinks the rail and
 // endpoint previews (centered on their strip) still fit above and below it.

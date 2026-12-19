@@ -393,6 +393,7 @@ import type {
   MessagesTimelineHistoryControls,
   TimelineTurnNavigation,
 } from "./chat/MessagesTimeline";
+import { TIMELINE_MINIMAP_PREFETCH_USER_TURNS } from "./chat/MessagesTimeline.logic";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
@@ -1972,6 +1973,41 @@ export default function ChatView(props: ChatViewProps) {
       }) as const,
   );
   const timelineEntries = isServerThread ? serverTimelineEntries : draftTimelineEntries;
+  const loadedServerUserMessageCount = serverTimelineEntries.filter(
+    (entry) => entry.kind === "message" && entry.message.role === "user",
+  ).length;
+  const minimapHistoryPrefetchKeyRef = useRef<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- prefetches one older history page so the minimap is not limited to a short opening snapshot
+  useEffect(() => {
+    if (
+      !isServerThread ||
+      routeThreadDetailRef === null ||
+      minimapHistoryPrefetchKeyRef.current === routeThreadKey ||
+      threadDetailLoading ||
+      !serverThreadHistory.hasMoreHistory ||
+      serverThreadHistory.loading ||
+      serverThreadHistory.error !== null ||
+      loadedServerUserMessageCount === 0 ||
+      loadedServerUserMessageCount >= TIMELINE_MINIMAP_PREFETCH_USER_TURNS
+    ) {
+      return;
+    }
+    minimapHistoryPrefetchKeyRef.current = routeThreadKey;
+    void loadEarlierThreadHistory({
+      environmentId: routeThreadDetailRef.environmentId,
+      input: { threadId: routeThreadDetailRef.threadId },
+    });
+  }, [
+    isServerThread,
+    loadEarlierThreadHistory,
+    loadedServerUserMessageCount,
+    routeThreadDetailRef,
+    routeThreadKey,
+    serverThreadHistory.error,
+    serverThreadHistory.hasMoreHistory,
+    serverThreadHistory.loading,
+    threadDetailLoading,
+  ]);
   const readPromptHistory = createPromptHistoryReader({
     threadRef: isServerThread ? routeThreadDetailRef : null,
     entries: timelineEntries,

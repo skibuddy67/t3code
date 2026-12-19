@@ -24,7 +24,7 @@ import { estimateJsonBytes, estimateSerializedBytes, jsonStringBytes } from "./L
  * thread or the inside of one very long turn, stops at `maxItems` rows.
  */
 export const THREAD_HISTORY_PAGE_POLICY = {
-  maxUserTurns: 10,
+  maxUserTurns: 20,
   maxItems: 75,
   maxTurnItems: 500,
   maxEncodedBytes: 1_048_576,
