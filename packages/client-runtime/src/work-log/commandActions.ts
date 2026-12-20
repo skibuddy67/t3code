@@ -4258,14 +4258,33 @@ function commandActionAtomLabels(
   return intent.atoms.map((atom) => atomLabel(atom, formatPath, resolve));
 }
 
+export interface CommandActionEntry {
+  readonly label: string;
+  readonly kind: CommandActionKind;
+  readonly tool: string;
+}
+
+/** One label per classified action with its icon metadata; undefined for noise-only commands. */
+export function formatCommandActionEntries(
+  command: string,
+  options: CommandActionLabelOptions = {},
+): CommandActionEntry[] | undefined {
+  const intent = classifyCommand(command, options.windowsHost ?? false);
+  if (intent.atoms.length === 0) return undefined;
+  const labels = commandActionAtomLabels(intent, options);
+  return intent.atoms.map((atom, index) => ({
+    label: labels[index]!,
+    kind: atom.kind,
+    tool: atom.tool,
+  }));
+}
+
 /** One label per classified action, in display order; undefined for noise-only commands. */
 export function formatCommandActionLines(
   command: string,
   options: CommandActionLabelOptions = {},
 ): string[] | undefined {
-  const intent = classifyCommand(command, options.windowsHost ?? false);
-  if (intent.atoms.length === 0) return undefined;
-  return commandActionAtomLabels(intent, options);
+  return formatCommandActionEntries(command, options)?.map((entry) => entry.label);
 }
 
 export function formatCommandIntent(

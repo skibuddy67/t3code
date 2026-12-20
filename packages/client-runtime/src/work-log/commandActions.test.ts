@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   classifyCommand,
   commandActionLabel,
+  formatCommandActionEntries,
   formatCommandActionLines,
   primaryCommandAction,
 } from "./commandActions.js";
@@ -188,6 +189,14 @@ describe("commandActionLabel", () => {
       "Listed tags matching v0.1.17",
     ]);
     expect(formatCommandActionLines("git status")).toEqual(["Checked repo status"]);
+    expect(formatCommandActionEntries("vp check --fix apps/web/src/a.ts")).toEqual([
+      { label: "Checked & fixed apps/web/src/a.ts", kind: "check", tool: "vp" },
+    ]);
+    expect(
+      formatCommandActionEntries(
+        "git status; git log -1 --oneline; git branch --show-current",
+      )?.map(({ kind, tool }) => `${kind}:${tool}`),
+    ).toEqual(["vcs:git", "vcs:git", "vcs:git"]);
     expect(
       formatCommandActionLines("vp check --fix apps/web/src/a.ts", {
         formatPath: (path: string) => path.replace(/^apps\/web\/src\//, ""),

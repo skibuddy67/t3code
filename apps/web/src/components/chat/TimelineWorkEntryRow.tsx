@@ -1,5 +1,5 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
-import { workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
+import { commandActionIconName, workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
   getQuestionAnswerHistory,
@@ -68,7 +68,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useTurnItemDetail } from "../../state/queries";
 import {
-  workEntryCommandActionLines,
+  workEntryCommandActionEntries,
   workEntryDisplayLabel,
   workEntryReadOutput,
 } from "./MessagesTimeline.logic";
@@ -101,6 +101,7 @@ import {
   thoughtPreviewDirection,
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
+import { commandBrandForTool } from "./CommandActionIcon";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
 const NO_TARGET = Atom.make(null);
@@ -467,16 +468,21 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m, ctx.windowsHost));
   const thoughtPreview =
     isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
-  const commandActionLines = expanded
-    ? workEntryCommandActionLines(workEntry, workspaceRoot, m, ctx.windowsHost)
+  const commandActionEntries = expanded
+    ? workEntryCommandActionEntries(workEntry, workspaceRoot, m, ctx.windowsHost)
     : undefined;
   const commandActionRows = (() => {
-    if (commandActionLines === undefined) return undefined;
+    if (commandActionEntries === undefined) return undefined;
     const seen = new Map<string, number>();
-    return commandActionLines.map((line) => {
-      const occurrence = seen.get(line) ?? 0;
-      seen.set(line, occurrence + 1);
-      return { key: `${line}\u0000${occurrence}`, line };
+    return commandActionEntries.map(({ label, kind, tool }) => {
+      const occurrence = seen.get(label) ?? 0;
+      seen.set(label, occurrence + 1);
+      return {
+        key: `${label}\u0000${occurrence}`,
+        label,
+        iconName: commandActionIconName(kind),
+        brand: commandBrandForTool(tool),
+      };
     });
   })();
   const threadLabel = isReasoning ? null : threadReadLabel(previewText, workEntry, threadTarget, m);
@@ -955,12 +961,21 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       {commandActionRows ? (
         <WorkLogDetails kind="text">
           <div className="flex min-w-0 flex-col gap-0.5 text-sm leading-relaxed text-muted-foreground">
-            {commandActionRows.map(({ key, line }) => (
-              <div key={key} className="flex min-w-0 items-baseline gap-2">
-                <span aria-hidden className="shrink-0 text-muted-foreground/45">
-                  ·
+            {commandActionRows.map(({ key, label, iconName, brand }) => (
+              <div key={key} className="flex min-w-0 items-start gap-1.5">
+                <span
+                  aria-hidden
+                  className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-icon-muted"
+                >
+                  <ToolActivityIconView
+                    icon={undefined}
+                    fallbackName={iconName}
+                    brand={brand}
+                    className="block size-3.5 shrink-0 stroke-2"
+                    muted
+                  />
                 </span>
-                <span className="min-w-0 wrap-anywhere">{line}</span>
+                <span className="min-w-0 wrap-anywhere">{label}</span>
               </div>
             ))}
           </div>

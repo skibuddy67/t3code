@@ -28,7 +28,8 @@ import type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
 import {
   commandActionLabel,
-  formatCommandActionLines,
+  formatCommandActionEntries,
+  type CommandActionEntry,
 } from "@t3tools/client-runtime/work-log/command-actions";
 import {
   commandDisplayText,
@@ -253,12 +254,12 @@ export function workEntryDisplayLabel(
 }
 
 /** Each action in a multi-action command row, for its expanded breakdown. */
-export function workEntryCommandActionLines(
+export function workEntryCommandActionEntries(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
   resolve: MessageResolver = mSource,
   windowsHost = false,
-): string[] | undefined {
+): CommandActionEntry[] | undefined {
   if (
     entry.itemType === "system_notice" ||
     entry.itemType === "reasoning" ||
@@ -270,13 +271,13 @@ export function workEntryCommandActionLines(
   if (workEntryCommandDescription(entry, resolve)) return undefined;
   const command = entry.command?.trim();
   if (!command) return undefined;
-  const lines = formatCommandActionLines(command, {
+  const entries = formatCommandActionEntries(command, {
     status: "completed",
     windowsHost,
     resolve,
     formatPath: (path) => formatActionPath(path, workspaceRoot),
   });
-  return lines && lines.length > 1 ? lines : undefined;
+  return entries && entries.length > 1 ? entries : undefined;
 }
 
 export function workEntryReadOutput(

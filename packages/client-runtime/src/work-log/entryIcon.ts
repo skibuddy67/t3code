@@ -43,7 +43,7 @@ export type WorkEntryIconName =
   | "x"
   | "zap";
 
-function commandActionIconName(kind: CommandActionKind): WorkEntryIconName {
+export function commandActionIconName(kind: CommandActionKind): WorkEntryIconName {
   switch (kind) {
     case "build":
       return "hammer";
