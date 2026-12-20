@@ -177,6 +177,37 @@ describe("commandActionLabel", () => {
     expect(formatCommandActionLines("cd /tmp")).toBeUndefined();
   });
 
+  it("treats PowerShell variable assignments as the command that ran, noting the target variable", () => {
+    expect(commandActionLabel("$l=git diff --name-only 0c53da6..HEAD")).toBe(
+      "Viewed diff of 0c53da6..HEAD → $l",
+    );
+    expect(commandActionLabel("$l = git diff --name-only 0c53da6..HEAD")).toBe(
+      "Viewed diff of 0c53da6..HEAD → $l",
+    );
+    expect(commandActionLabel("$r = git diff --name-only 0c53da6..origin/main")).toBe(
+      "Viewed diff of 0c53da6..origin/main → $r",
+    );
+    expect(commandActionLabel("$env:GH_TOKEN = gh auth token --user PirateTokenThemeSong")).toBe(
+      "Ran GitHub auth token → $env:GH_TOKEN",
+    );
+    expect(commandActionLabel("$p = $repo.parent.full_name")).toBeUndefined();
+    expect(commandActionLabel("$x = 5")).toBeUndefined();
+    expect(commandActionLabel('$x = "hello"')).toBeUndefined();
+    expect(commandActionLabel('"`n---- local changed files ----"')).toBeUndefined();
+  });
+
+  it("breaks a diff-into-variables PowerShell command into meaningful actions", () => {
+    const command =
+      '"`n---- local changed files ----"; git diff --name-only 0c53da6..HEAD; "`n---- remote changed files ----"; git diff --name-only 0c53da6..origin/main; "--- overlap ---"; $l=git diff --name-only 0c53da6..HEAD; $r=git diff --name-only 0c53da6..origin/main; Compare-Object $l $r -IncludeEqual -ExcludeDifferent | ForEach-Object { $_.InputObject }';
+    expect(formatCommandActionLines(command)).toEqual([
+      "Viewed diff of 0c53da6..HEAD",
+      "Viewed diff of 0c53da6..origin/main",
+      "Viewed diff of 0c53da6..HEAD → $l",
+      "Viewed diff of 0c53da6..origin/main → $r",
+      "Compared $l and $r",
+    ]);
+  });
+
   it("breaks a multi-action command into its individual action labels", () => {
     expect(
       formatCommandActionLines(

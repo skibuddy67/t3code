@@ -59,6 +59,8 @@ export interface CommandActionAtom {
   readonly fix: boolean;
   readonly inline: boolean;
   readonly detail: string | null;
+  /** PowerShell variable receiving this command's output, e.g. `$r` in `$r = git diff`. */
+  readonly assignedTo?: string | undefined;
 }
 
 export interface CommandIntent {
@@ -86,6 +88,7 @@ type AtomInit = {
   readonly fix?: boolean | undefined;
   readonly inline?: boolean | undefined;
   readonly detail?: string | null | undefined;
+  readonly assignedTo?: string | undefined;
 };
 
 function makeAtom(init: AtomInit): CommandActionAtom {
@@ -102,6 +105,7 @@ function makeAtom(init: AtomInit): CommandActionAtom {
     fix: init.fix ?? false,
     inline: init.inline ?? false,
     detail: init.detail ?? null,
+    ...(init.assignedTo ? { assignedTo: init.assignedTo } : {}),
   };
 }
 
@@ -710,6 +714,26 @@ function tokenizeCommandSegment(segment: string): TokenizedSegment | null {
 const SIMPLE_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u;
 const PS_ASSIGNMENT_NAME =
   /^\$(?:[A-Za-z_][A-Za-z0-9_]*|(?:env|global|local|script):[A-Za-z_][A-Za-z0-9_]*)$/u;
+const PS_ASSIGNMENT_OPERATORS = new Set(["=", "+=", "-=", "*=", "/=", "%=", "??="]);
+const PS_ATTACHED_ASSIGNMENT =
+  /^(\$(?:[A-Za-z_][A-Za-z0-9_]*|(?:env|global|local|script):[A-Za-z_][A-Za-z0-9_]*))(?:\?\?=|\+=|-=|\*=|\/=|%=|=)([\s\S]*)$/u;
+const PS_SEGMENT_ASSIGNMENT =
+  /^\s*(\$(?:[A-Za-z_][A-Za-z0-9_]*|(?:env|global|local|script):[A-Za-z_][A-Za-z0-9_]*))\s*(?:\?\?=|\+=|-=|\*=|\/=|%=|=)(?!=)\s*/u;
+const PS_QUOTED_STATEMENT = /^(?:'(?:[^']|'')*'|"(?:[^"`]|`.)*")\s*$/su;
+const PS_STATIC_METHOD = /^\[(?:System\.)?IO\.(?:File|Directory)\]::/u;
+
+function isPowerShellValueExpression(token: string): boolean {
+  return (
+    token.startsWith("$") ||
+    token.startsWith("@") ||
+    token.startsWith("'") ||
+    token.startsWith('"') ||
+    token.startsWith("`") ||
+    token.startsWith("{") ||
+    (token.startsWith("[") && !PS_STATIC_METHOD.test(token)) ||
+    /^[+-]?(?:\d|\.\d)/u.test(token)
+  );
+}
 
 const SUDO_VALUE_FLAGS = new Set([
   "-C",
@@ -778,8 +802,14 @@ const WRAPPER_PROGRAMS = new Set([
   "xargs",
 ]);
 
-function unwrapCommandTokens(input: ReadonlyArray<string>): ReadonlyArray<string> | null {
+interface UnwrappedCommandTokens {
+  readonly tokens: string[];
+  readonly assignedTo?: string | undefined;
+}
+
+function unwrapCommandTokens(input: ReadonlyArray<string>): UnwrappedCommandTokens | null {
   let tokens = [...input];
+  let assignedTo: string | undefined;
   let guard = 0;
   while (tokens.length > 0 && guard < 24) {
     guard += 1;
@@ -801,9 +831,27 @@ function unwrapCommandTokens(input: ReadonlyArray<string>): ReadonlyArray<string
       tokens.shift();
       continue;
     }
-    if (PS_ASSIGNMENT_NAME.test(first) && tokens[1] === "=") {
-      tokens.splice(0, 3);
+    const attached = PS_ATTACHED_ASSIGNMENT.exec(first);
+    if (attached) {
+      assignedTo ??= attached[1]!;
+      const rhs = attached[2]!;
+      tokens.splice(0, 1, ...(rhs ? [rhs] : []));
       continue;
+    }
+    if (PS_ASSIGNMENT_NAME.test(first) && tokens.length > 1) {
+      const operator = tokens[1]!;
+      if (PS_ASSIGNMENT_OPERATORS.has(operator)) {
+        assignedTo ??= first;
+        tokens.splice(0, 2);
+        continue;
+      }
+      const spaced = /^(\?\?=|\+=|-=|\*=|\/=|%=|=)([\s\S]*)$/u.exec(operator);
+      if (spaced) {
+        assignedTo ??= first;
+        const rhs = spaced[2]!;
+        tokens.splice(0, 2, ...(rhs ? [rhs] : []));
+        continue;
+      }
     }
     const rawKey = programKeyOfToken(first);
     if (rawKey === null) break;
@@ -876,7 +924,7 @@ function unwrapCommandTokens(input: ReadonlyArray<string>): ReadonlyArray<string
     }
     break;
   }
-  return tokens.length > 0 ? tokens : null;
+  return tokens.length > 0 ? { tokens, ...(assignedTo ? { assignedTo } : {}) } : null;
 }
 
 function shellPayload(tokens: ReadonlyArray<string>, key: string): string | null {
@@ -3092,6 +3140,27 @@ function classifyArgv(tokens: ReadonlyArray<string>, rawText: string): SegmentOu
 
   if (isNoiseProgram(prog.key)) return NOISE_OUTCOME;
 
+  if (prog.key === "compare-object") {
+    const parsed = parseArgs(args, new Set(["-property", "-syncwindow", "-culture"]));
+    const [firstOperand, secondOperand] = parsed.positionals;
+    if (firstOperand && secondOperand) {
+      return {
+        noise: false,
+        atoms: [
+          makeAtom({
+            kind: "inspect",
+            tool: prog.key,
+            toolName: prog.name,
+            verb: "compare",
+            names: [firstOperand, secondOperand],
+          }),
+        ],
+        programKey: prog.key,
+        raw: rawText,
+      };
+    }
+  }
+
   if (SHELL_KEYS.has(prog.key)) {
     const payload = shellPayload(tokens, prog.key);
     if (payload !== null) {
@@ -3394,13 +3463,46 @@ function withoutBraces(tokens: ReadonlyArray<string>): string[] {
   return tokens.filter((token) => token !== "{" && token !== "}");
 }
 
-function classifySegmentText(segment: string, depth: number): SegmentOutcome {
+function withAssignedTo(outcome: SegmentOutcome, assignedTo: string | undefined): SegmentOutcome {
+  if (!assignedTo || outcome.atoms.length === 0) return outcome;
+  const [first, ...rest] = outcome.atoms;
+  return { ...outcome, atoms: [{ ...first!, assignedTo }, ...rest] };
+}
+
+function looksLikePowerShellExpressionStart(text: string): boolean {
+  return (
+    text.startsWith("$") ||
+    text.startsWith("@") ||
+    text.startsWith("'") ||
+    text.startsWith('"') ||
+    text.startsWith("`") ||
+    text.startsWith("{") ||
+    text.startsWith("(") ||
+    (text.startsWith("[") && !PS_STATIC_METHOD.test(text)) ||
+    /^[+-]?(?:\d|\.\d)/u.test(text)
+  );
+}
+
+function classifySegmentText(segment: string, _depth: number): SegmentOutcome {
   const inner = innerParenthesizedExpression(segment);
   const text = inner ?? segment;
-  const tokenized = tokenizeCommandSegment(text);
+  if (PS_QUOTED_STATEMENT.test(text.trim())) return NOISE_OUTCOME;
+  let commandText = text;
+  let assignedTo: string | undefined;
+  for (let guard = 0; guard < 8; guard += 1) {
+    const assignment = PS_SEGMENT_ASSIGNMENT.exec(commandText);
+    if (!assignment) break;
+    assignedTo ??= assignment[1];
+    commandText = commandText.slice(assignment[0].length).trim();
+    if (!commandText || looksLikePowerShellExpressionStart(commandText)) return NOISE_OUTCOME;
+  }
+  const tokenized = tokenizeCommandSegment(commandText);
   if (!tokenized) return NOISE_OUTCOME;
-  const tokens = unwrapCommandTokens(tokenized.tokens);
-  if (!tokens || tokens.length === 0) return NOISE_OUTCOME;
+  const unwrapped = unwrapCommandTokens(tokenized.tokens);
+  if (!unwrapped) return NOISE_OUTCOME;
+  const tokens = unwrapped.tokens;
+  const target = unwrapped.assignedTo ?? assignedTo;
+  if (unwrapped.assignedTo && isPowerShellValueExpression(tokens[0]!)) return NOISE_OUTCOME;
   const first = tokens[0]!.toLowerCase();
   if (POWER_SHELL_CONTROL_KEYWORDS.has(first)) {
     if (first === "function" || first === "filter") return NOISE_OUTCOME;
@@ -3408,19 +3510,31 @@ function classifySegmentText(segment: string, depth: number): SegmentOutcome {
     if (brace >= 0) {
       const body = withoutBraces(tokens.slice(brace + 1));
       if (body.length === 0) return NOISE_OUTCOME;
-      return classifyArgv(body, text);
+      const bodyUnwrapped = unwrapCommandTokens(body);
+      if (!bodyUnwrapped || bodyUnwrapped.tokens.length === 0) return NOISE_OUTCOME;
+      if (bodyUnwrapped.assignedTo && isPowerShellValueExpression(bodyUnwrapped.tokens[0]!)) {
+        return NOISE_OUTCOME;
+      }
+      const outcome = classifyArgv(bodyUnwrapped.tokens, text);
+      return withAssignedTo(outcome, bodyUnwrapped.assignedTo ?? target);
     }
     if (first === "then" || first === "do" || first === "else") {
       const rest = withoutBraces(tokens.slice(1));
       if (rest.length === 0) return NOISE_OUTCOME;
-      return classifyArgv(rest, text);
+      const restUnwrapped = unwrapCommandTokens(rest);
+      if (!restUnwrapped || restUnwrapped.tokens.length === 0) return NOISE_OUTCOME;
+      if (restUnwrapped.assignedTo && isPowerShellValueExpression(restUnwrapped.tokens[0]!)) {
+        return NOISE_OUTCOME;
+      }
+      const outcome = classifyArgv(restUnwrapped.tokens, text);
+      return withAssignedTo(outcome, restUnwrapped.assignedTo ?? target);
     }
     return NOISE_OUTCOME;
   }
   const cleaned = withoutBraces(tokens);
   if (cleaned.length === 0) return NOISE_OUTCOME;
   const outcome = classifyArgv(cleaned, text);
-  return depth > 0 ? outcome : outcome;
+  return withAssignedTo(outcome, target);
 }
 
 function isPipeline(separator: string | null): boolean {
@@ -3586,6 +3700,7 @@ function atomDedupeKey(atom: CommandActionAtom): string {
     atom.names.join("\u0000"),
     atom.patterns.join("\u0000"),
     atom.urls.join("\u0000"),
+    atom.assignedTo ?? "",
   ].join("\u0001");
 }
 
@@ -3955,7 +4070,7 @@ function githubLabel(
   }
 }
 
-function atomLabel(
+function atomLabelBase(
   atom: CommandActionAtom,
   formatPath: (path: string) => string,
   resolve: M,
@@ -4096,6 +4211,12 @@ function atomLabel(
     }
     case "inspect": {
       const verb = atom.verb;
+      if (verb === "compare") {
+        const [first, second] = atom.names;
+        if (first && second)
+          return resolve(msg`Compared ${{ first: first }} and ${{ second: second }}`);
+        return resolve(msg("Compared objects"));
+      }
       if (verb === "exists")
         return targetWithMore
           ? resolve(msg`Checked ${{ target: targetWithMore }} exists`)
@@ -4247,6 +4368,15 @@ function atomLabel(
         ? resolve(msg`Ran ${{ tool: toolDisplay }} ${{ subcommand: atom.subcommand }}`)
         : resolve(msg`Ran ${{ tool: toolDisplay }}`);
   }
+}
+
+function atomLabel(
+  atom: CommandActionAtom,
+  formatPath: (path: string) => string,
+  resolve: M,
+): string {
+  const label = atomLabelBase(atom, formatPath, resolve);
+  return atom.assignedTo ? resolve(msg`${{ label }} → ${{ variable: atom.assignedTo }}`) : label;
 }
 
 function commandActionAtomLabels(
