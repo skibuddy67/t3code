@@ -1,5 +1,8 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
-import { commandActionIconName, workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
+import {
+  commandActionIconName,
+  workEntryIconName,
+} from "@t3tools/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
   getQuestionAnswerHistory,

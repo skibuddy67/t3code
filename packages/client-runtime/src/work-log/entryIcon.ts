@@ -179,8 +179,7 @@ export function workEntryIconName(entry: WorkLogPresentationEntry): WorkEntryIco
   }
   if (entry.itemType === "todo_list") return "list-todo";
   if (entry.itemType === "command_execution") {
-    const structured =
-      payload?.type === "command_execution" ? payload.input?.trim() : undefined;
+    const structured = payload?.type === "command_execution" ? payload.input?.trim() : undefined;
     const command = entry.command?.trim() || structured;
     if (command) {
       const atom = primaryCommandAction(classifyCommand(command));
