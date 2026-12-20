@@ -962,10 +962,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         <WorkLogDetails kind="text">
           <div className="flex min-w-0 flex-col gap-0.5 text-sm leading-relaxed text-muted-foreground">
             {commandActionRows.map(({ key, label, iconName, brand }) => (
-              <div key={key} className="flex min-w-0 items-start gap-1.5">
+              <div key={key} className="flex min-w-0 items-center gap-1.5">
                 <span
                   aria-hidden
-                  className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-icon-muted"
+                  className="flex size-4 shrink-0 items-center justify-center text-icon-muted"
                 >
                   <ToolActivityIconView
                     icon={undefined}
@@ -975,7 +975,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                     muted
                   />
                 </span>
-                <span className="min-w-0 wrap-anywhere">{label}</span>
+                <MiddleTruncate value={label} showTitle={false} className="flex min-w-0 flex-1" />
               </div>
             ))}
           </div>
