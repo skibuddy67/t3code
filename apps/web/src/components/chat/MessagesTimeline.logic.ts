@@ -26,7 +26,10 @@ import {
 import type { CutOffRun } from "@t3tools/client-runtime/state/thread-history-merge";
 import type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
-import { commandActionLabel } from "@t3tools/client-runtime/work-log/command-actions";
+import {
+  commandActionLabel,
+  formatCommandActionLines,
+} from "@t3tools/client-runtime/work-log/command-actions";
 import {
   commandDisplayText,
   commandProgramName,
@@ -247,6 +250,33 @@ export function workEntryDisplayLabel(
   }
   const heading = normalizeCompactToolLabel(entry.toolTitle || entry.label);
   return `${heading.charAt(0).toUpperCase()}${heading.slice(1)}`;
+}
+
+/** Each action in a multi-action command row, for its expanded breakdown. */
+export function workEntryCommandActionLines(
+  entry: WorkLogEntry,
+  workspaceRoot: string | undefined,
+  resolve: MessageResolver = mSource,
+  windowsHost = false,
+): string[] | undefined {
+  if (
+    entry.itemType === "system_notice" ||
+    entry.itemType === "reasoning" ||
+    entry.tone === "thinking"
+  ) {
+    return undefined;
+  }
+  if (resolveWorkEntryToolPresentation(entry, undefined, resolve)) return undefined;
+  if (workEntryCommandDescription(entry, resolve)) return undefined;
+  const command = entry.command?.trim();
+  if (!command) return undefined;
+  const lines = formatCommandActionLines(command, {
+    status: "completed",
+    windowsHost,
+    resolve,
+    formatPath: (path) => formatActionPath(path, workspaceRoot),
+  });
+  return lines && lines.length > 1 ? lines : undefined;
 }
 
 export function workEntryReadOutput(

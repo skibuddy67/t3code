@@ -4249,14 +4249,32 @@ function atomLabel(
   }
 }
 
+function commandActionAtomLabels(
+  intent: CommandIntent,
+  options: CommandActionLabelOptions,
+): string[] {
+  const resolve = options.resolve ?? mSource;
+  const formatPath = options.formatPath ?? ((path: string) => path);
+  return intent.atoms.map((atom) => atomLabel(atom, formatPath, resolve));
+}
+
+/** One label per classified action, in display order; undefined for noise-only commands. */
+export function formatCommandActionLines(
+  command: string,
+  options: CommandActionLabelOptions = {},
+): string[] | undefined {
+  const intent = classifyCommand(command, options.windowsHost ?? false);
+  if (intent.atoms.length === 0) return undefined;
+  return commandActionAtomLabels(intent, options);
+}
+
 export function formatCommandIntent(
   intent: CommandIntent,
   options: CommandActionLabelOptions = {},
 ): string | undefined {
-  if (intent.atoms.length === 0) return undefined;
   const resolve = options.resolve ?? mSource;
-  const formatPath = options.formatPath ?? ((path: string) => path);
-  const labels = intent.atoms.map((atom) => atomLabel(atom, formatPath, resolve));
+  const labels = commandActionAtomLabels(intent, options);
+  if (labels.length === 0) return undefined;
   let label: string;
   if (labels.length === 1) {
     label = labels[0]!;

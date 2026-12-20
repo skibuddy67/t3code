@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { classifyCommand, commandActionLabel, primaryCommandAction } from "./commandActions.js";
+import {
+  classifyCommand,
+  commandActionLabel,
+  formatCommandActionLines,
+  primaryCommandAction,
+} from "./commandActions.js";
 
 describe("commandActionLabel", () => {
   it.each([
@@ -168,5 +173,25 @@ describe("commandActionLabel", () => {
   it("returns undefined for noise-only commands instead of inventing an action", () => {
     expect(commandActionLabel("cd /tmp")).toBeUndefined();
     expect(commandActionLabel("Start-Sleep -Seconds 3")).toBeUndefined();
+    expect(formatCommandActionLines("cd /tmp")).toBeUndefined();
+  });
+
+  it("breaks a multi-action command into its individual action labels", () => {
+    expect(
+      formatCommandActionLines(
+        "git clone --filter=blob:none https://github.com/PirateTokenThemeSong/t3code.git t3code; git remote add upstream https://github.com/pingdotgg/t3code.git; git fetch upstream --tags; git tag -l v0.1.17",
+      ),
+    ).toEqual([
+      "Cloned t3code",
+      "Added remote upstream",
+      "Fetched tags from upstream",
+      "Listed tags matching v0.1.17",
+    ]);
+    expect(formatCommandActionLines("git status")).toEqual(["Checked repo status"]);
+    expect(
+      formatCommandActionLines("vp check --fix apps/web/src/a.ts", {
+        formatPath: (path: string) => path.replace(/^apps\/web\/src\//, ""),
+      }),
+    ).toEqual(["Checked & fixed a.ts"]);
   });
 });

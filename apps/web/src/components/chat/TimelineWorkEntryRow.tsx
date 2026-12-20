@@ -67,7 +67,11 @@ import * as Atom from "effect/reactivity/Atom";
 import { environmentPresentations } from "../../state/presentation";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useTurnItemDetail } from "../../state/queries";
-import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
+import {
+  workEntryCommandActionLines,
+  workEntryDisplayLabel,
+  workEntryReadOutput,
+} from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import type { MessageResolver } from "~/i18n/messages";
@@ -463,6 +467,18 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m, ctx.windowsHost));
   const thoughtPreview =
     isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
+  const commandActionLines = expanded
+    ? workEntryCommandActionLines(workEntry, workspaceRoot, m, ctx.windowsHost)
+    : undefined;
+  const commandActionRows = (() => {
+    if (commandActionLines === undefined) return undefined;
+    const seen = new Map<string, number>();
+    return commandActionLines.map((line) => {
+      const occurrence = seen.get(line) ?? 0;
+      seen.set(line, occurrence + 1);
+      return { key: `${line}\u0000${occurrence}`, line };
+    });
+  })();
   const threadLabel = isReasoning ? null : threadReadLabel(previewText, workEntry, threadTarget, m);
   const item = workEntry.projectedItem?.item;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
@@ -936,6 +952,20 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         </>
       }
     >
+      {commandActionRows ? (
+        <WorkLogDetails kind="text">
+          <div className="flex min-w-0 flex-col gap-0.5 text-sm leading-relaxed text-muted-foreground">
+            {commandActionRows.map(({ key, line }) => (
+              <div key={key} className="flex min-w-0 items-baseline gap-2">
+                <span aria-hidden className="shrink-0 text-muted-foreground/45">
+                  ·
+                </span>
+                <span className="min-w-0 wrap-anywhere">{line}</span>
+              </div>
+            ))}
+          </div>
+        </WorkLogDetails>
+      ) : null}
       {expanded && viewedImage && threadRef ? (
         <WorkLogDetails kind="media">
           <ChatMarkdownAssetImage

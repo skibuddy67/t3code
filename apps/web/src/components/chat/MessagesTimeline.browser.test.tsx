@@ -3286,3 +3286,53 @@ it("fills a secret request field that holds only whitespace from a composer past
   expect(filled).toBe(true);
   expect(input.value).toBe("sk-test-dummy-value");
 });
+
+it("shows each action of a multi-action command row when expanded", async () => {
+  setup();
+  const command =
+    "git clone --filter=blob:none https://github.com/PirateTokenThemeSong/t3code.git t3code; git remote add upstream https://github.com/pingdotgg/t3code.git; git fetch upstream --tags; git tag -l v0.1.17";
+  const entries = deriveTimelineEntriesFromVisibleTurnItems({
+    visibleTurnItems: [
+      v2Item("command_execution", {
+        id: "cmd-multi-action",
+        status: "completed",
+        input: command,
+        output: "",
+        exitCode: 0,
+        startedAt: DateTime.makeUnsafe(CREATED_AT),
+        updatedAt: DateTime.makeUnsafe(CREATED_AT),
+      }),
+    ],
+    optimisticMessages: [],
+  });
+  const props = baseProps();
+  await using screen = await renderElement(
+    <div style={{ height: 480, width: 720 }}>
+      <MessagesTimeline {...props} timelineEntries={entries} />
+    </div>,
+  );
+  const row = () =>
+    screen.container.querySelector<HTMLElement>('[data-work-entry-id="cmd-multi-action"]');
+  await vi.waitFor(() => expect(screen.buttons(/^Worked/)).not.toHaveLength(0));
+  await click(screen.button(/^Worked/));
+  await vi.waitFor(
+    () => {
+      expect(screen.text()).toMatch(/Cloned t3code\s+·\s+\+3 more/);
+      const element = row();
+      expect(element).not.toBeNull();
+      expect(element!.textContent).not.toContain("Added remote upstream");
+    },
+    { timeout: 5000 },
+  );
+  await click(row()!);
+  await vi.waitFor(() => {
+    const text = row()?.textContent ?? "";
+    expect(text).toContain("Added remote upstream");
+    expect(text).toContain("Fetched tags from upstream");
+    expect(text).toContain("Listed tags matching v0.1.17");
+  });
+  await click(row()!);
+  await vi.waitFor(() => {
+    expect(row()?.textContent ?? "").not.toContain("Added remote upstream");
+  });
+});
