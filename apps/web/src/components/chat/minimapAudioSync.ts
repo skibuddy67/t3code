@@ -71,10 +71,7 @@ function observeBeats(context: AudioContext, stream: MediaStream) {
       );
     }
     for (const rail of rails) {
-      if (
-        rail.matches(":hover, :focus-within") ||
-        rail.closest("[data-minimap-interactive]")
-      )
+      if (rail.matches(":hover, :focus-within") || rail.closest("[data-minimap-interactive]"))
         continue;
       rail.toggleAttribute("data-system-audio", true);
       bands.forEach(({ level }, i) => {

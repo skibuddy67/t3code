@@ -748,9 +748,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-minimap-visible]:not([data-minimap-interactive])
-    [data-system-audio]
-    [data-minimap-strip] {
+  [data-minimap-visible]:not([data-minimap-interactive]) [data-system-audio] [data-minimap-strip] {
     scale: var(--beat) 1;
     transition: scale 60ms ease-out;
   }

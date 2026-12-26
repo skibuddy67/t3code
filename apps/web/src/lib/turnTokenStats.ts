@@ -1,9 +1,9 @@
 import * as DateTime from "effect/DateTime";
+import type { ProviderTurnId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ProviderTurn,
   OrchestrationV2TurnItem,
-  ProviderTurnId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 export interface TurnTokenStats {
   readonly outputTokens: number | null;
