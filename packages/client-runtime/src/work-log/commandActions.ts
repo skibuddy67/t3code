@@ -176,7 +176,7 @@ const TOOL_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   iwr: "PowerShell",
 };
 
-export function commandToolDisplayName(tool: string): string {
+function commandToolDisplayName(tool: string): string {
   return TOOL_DISPLAY_NAMES[tool] ?? tool;
 }
 
@@ -4417,7 +4417,7 @@ export function formatCommandActionLines(
   return formatCommandActionEntries(command, options)?.map((entry) => entry.label);
 }
 
-export function formatCommandIntent(
+function formatCommandIntent(
   intent: CommandIntent,
   options: CommandActionLabelOptions = {},
 ): string | undefined {

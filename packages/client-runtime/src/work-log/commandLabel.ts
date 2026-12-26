@@ -440,7 +440,7 @@ function quotedExpansionEnd(
   return text.length;
 }
 
-export function tokenizeShellCommand(command: string, syntax?: ShellSyntax): string[] | null {
+function tokenizeShellCommand(command: string, syntax?: ShellSyntax): string[] | null {
   const { redirections, tokenEnds } = syntax ?? {};
   const input = command.trim();
   const tokens: string[] = [];
@@ -1090,7 +1090,7 @@ function serializeShellTokens(
     .join(" ");
 }
 
-export function staticProgramName(value: string): string | null {
+function staticProgramName(value: string): string | null {
   const trimmedValue = value.trim();
   if (!trimmedValue || /^[A-Za-z][A-Za-z0-9+.-]*:(?![\\/])/u.test(trimmedValue)) return null;
   const program = trimmedValue.split(/[\\/]/u).at(-1);
@@ -1906,7 +1906,7 @@ const POWERSHELL_VERBS = new Set(
   ),
 );
 
-export function isPowerShellCmdlet(word: string): boolean {
+function isPowerShellCmdlet(word: string): boolean {
   const cmdlet = /^([A-Z][a-z]+(?:[A-Z][a-z]+)?)-[A-Z][A-Za-z]*$/u.exec(word);
   return cmdlet !== null && POWERSHELL_VERBS.has(cmdlet[1]!);
 }

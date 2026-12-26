@@ -89,9 +89,9 @@ ${{ input: JSON.stringify(input, null, 2) }}`),
   return blocks.length > 0 ? blocks.join("\n\n") : null;
 }
 
-export function workEntryCommandPrimaryAtom(
+const workEntryCommandPrimaryAtom = (
   workEntry: Pick<TimelineWorkEntry, "command" | "structuredPayload">,
-) {
+) => {
   const structured =
     workEntry.structuredPayload?.type === "command_execution"
       ? workEntry.structuredPayload.input
@@ -99,7 +99,7 @@ export function workEntryCommandPrimaryAtom(
   const command = workEntry.command?.trim() || structured?.trim();
   if (!command) return null;
   return primaryCommandAction(classifyCommand(command));
-}
+};
 
 export function workEntryCommandBrand(
   workEntry: Pick<TimelineWorkEntry, "command" | "structuredPayload">,

@@ -155,12 +155,6 @@ export function turnTokenStatsParts(stats: TurnTokenStats): ReadonlyArray<TurnTo
   return parts;
 }
 
-export function formatTurnTokenStats(stats: TurnTokenStats): string {
-  return turnTokenStatsParts(stats)
-    .map((part) => part.text)
-    .join(" · ");
-}
-
 export function formatTurnTokenStatsDetail(stats: TurnTokenStats): string {
   const parts: Array<string> = [];
   if (stats.outputTokens !== null && stats.generationMs !== null && stats.tokensPerSecond !== null)
